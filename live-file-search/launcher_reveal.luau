@@ -2,10 +2,11 @@
 -- live-file-search — launcher provider for the noctalia launcher.
 --
 -- `/fso <text>` behaves exactly like `/fs`, but activating a result opens its
--- parent folder in nemo instead of opening the file (the old script's
--- Alt+Enter behavior). The fd walk, exclude list and 60s cache are shared
--- with launcher.luau; entry scripts are standalone files, so the query logic
--- is duplicated here with only the activate action changed.
+-- location in nemo instead of opening it with xdg-open (the old script's
+-- Alt+Enter behavior): a folder result opens the folder itself, a file opens
+-- its parent. The fd walk, exclude list, 60s cache and path-aware ranking are
+-- shared with launcher.luau; entry scripts are standalone files, so the query
+-- logic is duplicated here with only the activate action changed.
 
 local INDEX_TTL_MS = 60 * 1000
 local BUILD_TIMEOUT = 60000
@@ -26,6 +27,24 @@ end
 
 local function shellQuote(value)
   return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
+-- fzf learned --scheme in 0.36; an older build would exit on the unknown
+-- option, so probe once and fall back to default ranking.
+local schemeSupported = false
+
+local function probeFzfScheme()
+  noctalia.runAsync("fzf --version 2>/dev/null", function(result)
+    local major, minor = (result.stdout or ""):match("(%d+)%.(%d+)")
+    major, minor = tonumber(major), tonumber(minor)
+    schemeSupported = major ~= nil and minor ~= nil and (major > 0 or minor >= 36)
+  end, 5000)
+end
+
+-- Path-aware ranking: a match starting a file or folder name wins, so
+-- 'config' finds .ssh/config and not some deep .../Configs/ directory.
+local function rankingFlag()
+  return schemeSupported and " --scheme=path" or ""
 end
 
 local function dataDir()
@@ -99,7 +118,10 @@ local function buildIndex(query, done)
   local dir = dataDir()
   local cmd = "INDEX=" .. shellQuote(dir .. "/index")
     .. "\nTMP=$(mktemp \"$INDEX.XXXXXX\") || exit 1"
-    .. "\nfd . " .. shellQuote(searchRoot()) .. " --type f " .. excludeArgs()
+    -- Files and folders in one walk. fd marks directories with a trailing
+    -- '/' itself, so the launcher can tell them apart (folder glyph; Enter
+    -- on a folder opens it in the file manager).
+    .. "\nfd . " .. shellQuote(searchRoot()) .. " " .. excludeArgs()
     .. ' > "$TMP" 2>/dev/null'
     .. '\nmv -f "$TMP" "$INDEX"'
   local ok = noctalia.runAsync(cmd, function(result)
@@ -135,7 +157,7 @@ runQuery = function(query)
   if text == "" then
     cmd = "head -n " .. limit .. " " .. shellQuote(dir .. "/index") .. " 2>/dev/null"
   else
-    cmd = "fzf --filter=" .. shellQuote(text) .. " < " .. shellQuote(dir .. "/index")
+    cmd = "fzf" .. rankingFlag() .. " --filter=" .. shellQuote(text) .. " < " .. shellQuote(dir .. "/index")
       .. " 2>/dev/null | head -n " .. limit
   end
   local ok = noctalia.runAsync(cmd, function(result)
@@ -143,11 +165,13 @@ runQuery = function(query)
     local rows = {}
     if not result.timedOut then
       for line in (result.stdout or ""):gmatch("[^\n]+") do
+        local isDir = line:sub(-1) == "/"
+        local clean = line:gsub("/+$", "")
         table.insert(rows, {
           id = "reveal:" .. line,
-          title = line:match("[^/]+$") or line,
+          title = clean:match("[^/]+$") or clean,
           subtitle = line,
-          glyph = "file",
+          glyph = isDir and "folder" or "file",
         })
       end
     end
@@ -219,6 +243,10 @@ function onActivate(id)
   if path == nil then
     return
   end
-  local folder = path:match("^(.*)/[^/]+$") or "."
+  local clean = path:gsub("/+$", "")
+  -- A folder result opens the folder itself; a file opens its parent.
+  local folder = (path:sub(-1) == "/") and clean or (clean:match("^(.*)/[^/]+$") or ".")
   noctalia.runAsync("nemo " .. shellQuote(folder) .. " >/dev/null 2>&1")
 end
+
+probeFzfScheme()

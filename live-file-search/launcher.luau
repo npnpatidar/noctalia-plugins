@@ -1,11 +1,13 @@
 --!nonstrict
 -- live-file-search — launcher provider for the noctalia launcher.
 --
--- `/fs <text>` searches files the same way the old shell script did: one fd
--- walk of the search folder (honoring the exclude list), then `fzf --filter`
--- on every keystroke. No index to keep warm: the fd list is cached for a
--- minute so typing stays cheap, and it rebuilds automatically when stale.
--- Enter opens a result with xdg-open.
+-- `/fs <text>` searches files and folders the same way the old shell script
+-- did: one fd walk of the search folder (honoring the exclude list), then
+-- `fzf --filter` on every keystroke. Directories carry a trailing '/', so
+-- Enter on a folder opens it in the file manager. No index to keep warm: the
+-- fd list is cached for a minute so typing stays cheap, and it rebuilds
+-- automatically when stale. Results are ranked path-aware (fzf >= 0.36), so
+-- a match starting a file or folder name wins.
 
 local INDEX_TTL_MS = 60 * 1000
 local BUILD_TIMEOUT = 60000
@@ -26,6 +28,24 @@ end
 
 local function shellQuote(value)
   return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
+-- fzf learned --scheme in 0.36; an older build would exit on the unknown
+-- option, so probe once and fall back to default ranking.
+local schemeSupported = false
+
+local function probeFzfScheme()
+  noctalia.runAsync("fzf --version 2>/dev/null", function(result)
+    local major, minor = (result.stdout or ""):match("(%d+)%.(%d+)")
+    major, minor = tonumber(major), tonumber(minor)
+    schemeSupported = major ~= nil and minor ~= nil and (major > 0 or minor >= 36)
+  end, 5000)
+end
+
+-- Path-aware ranking: a match starting a file or folder name wins, so
+-- 'config' finds .ssh/config and not some deep .../Configs/ directory.
+local function rankingFlag()
+  return schemeSupported and " --scheme=path" or ""
 end
 
 local function dataDir()
@@ -99,7 +119,10 @@ local function buildIndex(query, done)
   local dir = dataDir()
   local cmd = "INDEX=" .. shellQuote(dir .. "/index")
     .. "\nTMP=$(mktemp \"$INDEX.XXXXXX\") || exit 1"
-    .. "\nfd . " .. shellQuote(searchRoot()) .. " --type f " .. excludeArgs()
+    -- Files and folders in one walk. fd marks directories with a trailing
+    -- '/' itself, so the launcher can tell them apart (folder glyph; Enter
+    -- on a folder opens it in the file manager).
+    .. "\nfd . " .. shellQuote(searchRoot()) .. " " .. excludeArgs()
     .. ' > "$TMP" 2>/dev/null'
     .. '\nmv -f "$TMP" "$INDEX"'
   local ok = noctalia.runAsync(cmd, function(result)
@@ -135,7 +158,7 @@ runQuery = function(query)
   if text == "" then
     cmd = "head -n " .. limit .. " " .. shellQuote(dir .. "/index") .. " 2>/dev/null"
   else
-    cmd = "fzf --filter=" .. shellQuote(text) .. " < " .. shellQuote(dir .. "/index")
+    cmd = "fzf" .. rankingFlag() .. " --filter=" .. shellQuote(text) .. " < " .. shellQuote(dir .. "/index")
       .. " 2>/dev/null | head -n " .. limit
   end
   local ok = noctalia.runAsync(cmd, function(result)
@@ -143,11 +166,13 @@ runQuery = function(query)
     local rows = {}
     if not result.timedOut then
       for line in (result.stdout or ""):gmatch("[^\n]+") do
+        local isDir = line:sub(-1) == "/"
+        local clean = line:gsub("/+$", "")
         table.insert(rows, {
           id = "open:" .. line,
-          title = line:match("[^/]+$") or line,
+          title = clean:match("[^/]+$") or clean,
           subtitle = line,
-          glyph = "file",
+          glyph = isDir and "folder" or "file",
         })
       end
     end
@@ -217,3 +242,5 @@ function onActivate(id)
   end
   noctalia.runAsync("xdg-open " .. shellQuote(path) .. " >/dev/null 2>&1")
 end
+
+probeFzfScheme()

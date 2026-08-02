@@ -3,8 +3,8 @@
 [[plugin]]
 id = "naresh/live-file-search"
 name = "Live File Search"
-version = "0.1.0"
-updated_at = 1785692669
+version = "0.2.0"
+updated_at = 1785700000
 added_at = 1785692669
 author = "naresh"
 license = "MIT"
