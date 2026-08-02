@@ -1,0 +1,57 @@
+# Live File Search — the fd-based file search inside the noctalia launcher.
+# Type `/fs <text>` in the launcher: one fd walk (with the exclusions you
+# already use), fuzzy-matched per keystroke through `fzf --filter`, Enter
+# opens the result with the system MIME association (xdg-open).
+# `/fso <text>` reveals the result's folder in nemo instead.
+
+id = "naresh/live-file-search"
+name = "Live File Search"
+version = "0.1.0"
+plugin_api = 21
+author = "naresh"
+license = "MIT"
+# The exact commands the plugin spawns: fd builds the file list once per
+# minute, fzf filters it live, xdg-open opens results; mktemp/mv/head make
+# the cache update atomic.
+dependencies = ["fd", "fzf", "xdg-open", "nemo", "mktemp", "mv", "head"]
+tags = ["launcher", "utility", "productivity"]
+icon = "search"
+description = "Live fd-based file search in the launcher: /fs + query to open, /fso + query to reveal in nemo."
+
+# Plugin-level settings, editable in the noctalia settings window.
+
+[[setting]]
+key = "search_folder"
+type = "folder"
+label_key = "settings.search_folder.label"
+description_key = "settings.search_folder.description"
+
+[[setting]]
+key = "exclude_dirs"
+type = "string"
+label_key = "settings.exclude_dirs.label"
+description_key = "settings.exclude_dirs.description"
+default = ".git, node_modules, .cache, .local/share/Trash, target, __pycache__, .npm, venv, .venv"
+
+[[setting]]
+key = "max_results"
+type = "int"
+label_key = "settings.max_results.label"
+description_key = "settings.max_results.description"
+default = 15
+min = 5
+max = 100
+
+[[launcher_provider]]
+id = "launcher"
+entry = "launcher.luau"
+prefix = "fs"
+glyph = "search"
+debounce_ms = 120
+
+[[launcher_provider]]
+id = "reveal"
+entry = "launcher_reveal.luau"
+prefix = "fso"
+glyph = "folder"
+debounce_ms = 120

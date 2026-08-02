@@ -1,0 +1,15 @@
+# Noctalia plugins catalog for the live-file-search source.
+
+[[plugin]]
+id = "naresh/live-file-search"
+name = "Live File Search"
+version = "0.1.0"
+updated_at = 1785692669
+added_at = 1785692669
+author = "naresh"
+license = "MIT"
+icon = "search"
+description = "Live fd-based file search in the launcher: /fs + query to open, /fso + query to reveal in nemo."
+plugin_api = 21
+tags = ["launcher", "utility", "productivity"]
+dependencies = ["fd", "fzf", "xdg-open", "nemo", "mktemp", "mv", "head"]

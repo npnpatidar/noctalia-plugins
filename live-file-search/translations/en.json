@@ -1,0 +1,24 @@
+{
+  "err_index": "Failed to index the search folder",
+  "err_no_fd": "fd not found — install fd to use this plugin",
+  "err_no_fzf": "fzf not found — install fzf to use this plugin",
+  "err_no_nemo": "nemo not found — install nemo to reveal file locations",
+  "err_spawn": "Could not run the search command",
+  "indexing": "Indexing files…",
+  "no_matches": "No matches for \"{query}\"",
+  "rebuild": "Rebuild file index",
+  "settings": {
+    "exclude_dirs": {
+      "description": "Directory names or path suffixes skipped, separated by ',' or ';' (e.g. '.git, node_modules, .cache').",
+      "label": "Excluded directories"
+    },
+    "max_results": {
+      "description": "Maximum number of results shown in the launcher.",
+      "label": "Max results"
+    },
+    "search_folder": {
+      "description": "Folder to search (defaults to $HOME).",
+      "label": "Search folder"
+    }
+  }
+}
