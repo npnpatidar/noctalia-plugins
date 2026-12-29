@@ -1,4 +1,11 @@
-# live-file-search
+# Noctalia plugins
+
+Noctalia plugins maintained in this source:
+
+- [live-file-search](live-file-search/) — fd-based file search in the launcher (`/fs` and `/fso`)
+- [indra-ocr](indra-ocr/) — screenshot OCR bar widget backed by indra-ocr
+
+## live-file-search
 
 fd-based file search inside the [noctalia](https://noctalia.dev) launcher, with
 no persistent index: one `fd` walk per minute, fuzzy-matched per keystroke
@@ -37,7 +44,7 @@ Editable in the noctalia settings window:
 Add this repo as a plugin source and enable the plugin:
 
 ```
-noctalia msg plugins source add noctalia-plugins git git@github.com:npnpatidar/noctalia-plugins.git
+noctalia msg plugins source add noctalia-plugins git https://github.com/npnpatidar/noctalia-plugins
 noctalia msg plugins enable naresh/live-file-search
 ```
 

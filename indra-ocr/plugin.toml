@@ -1,0 +1,97 @@
+# Screen-to-text bar widget backed by indra-ocr.
+#
+# Left click captures the screen with grim, runs indra-ocr on the image, and
+# copies the recognized text to the clipboard. The capture runs asynchronously
+# so the shell and the bar stay responsive while the OCR model works.
+
+id          = "naresh/indra-ocr"
+name        = "Indra OCR"
+version     = "1.2.0"
+plugin_api  = 26
+author      = "naresh"
+license     = "MIT"
+icon        = "text-recognition"
+description = "Screenshot the screen, OCR it with indra-ocr, and copy the text."
+tags        = ["ocr", "screenshot", "clipboard", "utility"]
+dependencies = ["indra-ocr", "grim"]
+
+[[widget]]
+id    = "ocr"
+entry = "widget.luau"
+
+  [[widget.setting]]
+  key             = "exclude_bar"
+  type            = "bool"
+  label_key       = "settings.exclude_bar.label"
+  description_key = "settings.exclude_bar.description"
+  default         = true
+
+  [[widget.setting]]
+  key             = "bar_name"
+  type            = "string"
+  label_key       = "settings.bar_name.label"
+  description_key = "settings.bar_name.description"
+  default         = ""
+  advanced        = true
+
+  [[widget.setting]]
+  key             = "capture_mode"
+  type            = "select"
+  label_key       = "settings.capture_mode.label"
+  description_key = "settings.capture_mode.description"
+  default         = "all"
+  options = [
+    { value = "all", label_key = "settings.capture_mode.options.all" },
+    { value = "focused", label_key = "settings.capture_mode.options.focused" },
+  ]
+
+  [[widget.setting]]
+  key             = "indra_ocr_path"
+  type            = "string"
+  label_key       = "settings.indra_ocr_path.label"
+  description_key = "settings.indra_ocr_path.description"
+  default         = "indra-ocr"
+
+  [[widget.setting]]
+  key             = "ocr_timeout"
+  type            = "int"
+  label_key       = "settings.ocr_timeout.label"
+  description_key = "settings.ocr_timeout.description"
+  default         = 300
+  min             = 5
+  max             = 3600
+
+  [[widget.setting]]
+  key             = "grim_path"
+  type            = "string"
+  label_key       = "settings.grim_path.label"
+  description_key = "settings.grim_path.description"
+  default         = "grim"
+
+  [[widget.setting]]
+  key             = "math"
+  type            = "bool"
+  label_key       = "settings.math.label"
+  description_key = "settings.math.description"
+  default         = false
+
+  [[widget.setting]]
+  key             = "keep_furniture"
+  type            = "bool"
+  label_key       = "settings.keep_furniture.label"
+  description_key = "settings.keep_furniture.description"
+  default         = false
+
+  [[widget.setting]]
+  key             = "notify"
+  type            = "bool"
+  label_key       = "settings.notify.label"
+  description_key = "settings.notify.description"
+  default         = true
+
+  [[widget.setting]]
+  key             = "glyph"
+  type            = "glyph"
+  label_key       = "settings.glyph.label"
+  description_key = "settings.glyph.description"
+  default         = "text-recognition"
