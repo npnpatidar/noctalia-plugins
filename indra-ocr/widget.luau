@@ -36,6 +36,7 @@ end
 
 local indraCommand = resolveCommand(config("indra_ocr_path", "indra-ocr"), "indra-ocr")
 local grimCommand = resolveCommand(config("grim_path", "grim"), "grim")
+local slurpCommand = resolveCommand(config("slurp_path", "slurp"), "slurp")
 local captureMode = config("capture_mode", "all")
 local ocrTimeoutSeconds = ocr.ocrTimeoutSeconds(
   config("ocr_timeout", ocr.DEFAULT_OCR_TIMEOUT_SECONDS),
@@ -86,25 +87,29 @@ local function resolveBar()
   }
 end
 
-local missingCommand = nil
-
-local function refreshMissingCommand()
+local function findMissingCommand(needRegion)
   if not commandAvailable(grimCommand) then
-    missingCommand = "grim"
-  elseif not commandAvailable(indraCommand) then
-    missingCommand = indraCommand
-  else
-    missingCommand = nil
+    return "grim"
   end
+  if needRegion and not commandAvailable(slurpCommand) then
+    return slurpCommand
+  end
+  if not commandAvailable(indraCommand) then
+    return indraCommand
+  end
+  return nil
 end
 
-refreshMissingCommand()
-
 local function render()
+  local missingCommand = findMissingCommand(captureMode == "region")
   if state == "busy" then
     barWidget.setGlyph("loader")
     barWidget.setText("OCR")
-    barWidget.setTooltip(noctalia.tr("tooltip.busy"))
+    if detail ~= "" then
+      barWidget.setTooltip(detail)
+    else
+      barWidget.setTooltip(noctalia.tr("tooltip.busy"))
+    end
     barWidget.setGlyphColor("primary")
   elseif state == "success" then
     barWidget.setGlyph("check")
@@ -155,12 +160,13 @@ local function failureReason(result)
   return string.format("exit code %d", result.exitCode or -1)
 end
 
-local function run(sourcePath)
+local function run(sourcePath, forceRegion)
   if busy then
     return
   end
 
-  refreshMissingCommand()
+  local regionMode = sourcePath == nil and (forceRegion == true or captureMode == "region")
+  local missingCommand = findMissingCommand(regionMode)
   if missingCommand ~= nil then
     local message = noctalia.tr("error.missing_command", { command = missingCommand })
     setState("error", message)
@@ -216,6 +222,13 @@ local function run(sourcePath)
     if notifyEnabled then
       noctalia.notifyError(noctalia.tr("notify.failed.title"), message)
     end
+  end
+
+  local function cancel()
+    pendingOcr = nil
+    cleanup()
+    busy = false
+    setState("idle")
   end
 
   local onOcr
@@ -295,6 +308,46 @@ local function run(sourcePath)
     end
   end
 
+  local function startCapture(regionOverride)
+    local focusedName = noctalia.focusedOutputName()
+    local region = regionOverride
+    if region == nil and excludeBar then
+      local bar = resolveBar()
+      local strip = ocr.barStripLogicalPixels(bar.thickness, bar.marginEdge, 2)
+      region = ocr.captureRegion(noctalia.outputs(), captureMode, focusedName, bar.position, strip)
+    end
+    local args = ocr.buildCaptureArgs(grimCommand, captureMode, focusedName, imagePath, region)
+    local accepted = noctalia.runAsync(args, onCapture, ocr.CAPTURE_TIMEOUT_MS)
+    if not accepted then
+      fail(noctalia.tr("error.capture_start"))
+    end
+  end
+
+  local function startSelection()
+    local accepted = noctalia.runAsync({ slurpCommand }, function(result)
+      if result.timedOut then
+        fail(noctalia.tr("error.selection_timeout"))
+      elseif (result.exitCode or 0) ~= 0 then
+        local stderr = ocr.firstLine(result.stderr)
+        if stderr ~= "" then
+          fail(noctalia.tr("error.selection_failed", { reason = stderr }))
+        else
+          cancel()
+        end
+      else
+        local region = ocr.parseSelection(result.stdout)
+        if region == nil then
+          fail(noctalia.tr("error.selection_invalid"))
+        else
+          startCapture(region)
+        end
+      end
+    end, ocr.SELECTION_TIMEOUT_MS)
+    if not accepted then
+      fail(noctalia.tr("error.selection_start"))
+    end
+  end
+
   setState("busy", noctalia.tr("tooltip.busy"))
 
   if imagePath ~= nil then
@@ -307,17 +360,11 @@ local function run(sourcePath)
   end
 
   imagePath = runDir .. "/screen.png"
-  local focusedName = noctalia.focusedOutputName()
-  local region = nil
-  if excludeBar then
-    local bar = resolveBar()
-    local strip = ocr.barStripLogicalPixels(bar.thickness, bar.marginEdge, 2)
-    region = ocr.captureRegion(noctalia.outputs(), captureMode, focusedName, bar.position, strip)
-  end
-  local args = ocr.buildCaptureArgs(grimCommand, captureMode, focusedName, imagePath, region)
-  local accepted = noctalia.runAsync(args, onCapture, ocr.CAPTURE_TIMEOUT_MS)
-  if not accepted then
-    fail(noctalia.tr("error.capture_start"))
+  if regionMode then
+    setState("busy", noctalia.tr("tooltip.selecting"))
+    startSelection()
+  else
+    startCapture(nil)
   end
 end
 
@@ -361,19 +408,26 @@ function update()
 end
 
 function onClick()
-  run(nil)
+  run(nil, false)
+end
+
+function onRightClick()
+  run(nil, true)
 end
 
 -- Manual trigger and test hook:
 --   noctalia msg plugin naresh/indra-ocr:ocr focused run
 --   noctalia msg plugin naresh/indra-ocr:ocr focused run /path/to/image.png
+--   noctalia msg plugin naresh/indra-ocr:ocr focused ocr-region
 -- With a path, the screenshot step is skipped and that file is OCR'd.
 function onIpc(event, payload)
-  if event == "run" or event == "ocr" then
-    local path = nil
-    if type(payload) == "string" and payload ~= "" then
-      path = payload
-    end
-    run(path)
+  local path = nil
+  if type(payload) == "string" and payload ~= "" then
+    path = payload
+  end
+  if event == "run" or event == "ocr" or event == "ocr-screen" then
+    run(path, false)
+  elseif event == "ocr-region" then
+    run(path, true)
   end
 end

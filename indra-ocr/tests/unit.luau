@@ -50,6 +50,15 @@ eq(
   "grim|-g|0,38 4480x1402|/tmp/shot.png"
 )
 
+eq("selection: slurp geometry", ocr.parseSelection("120,240 640x480\n"), "120,240 640x480")
+eq("selection: negative origin", ocr.parseSelection("-1920,0 1920x1080"), "-1920,0 1920x1080")
+eq("selection: trims whitespace", ocr.parseSelection("  10,20 30x40  "), "10,20 30x40")
+eq("selection: empty", ocr.parseSelection(""), nil)
+eq("selection: nil", ocr.parseSelection(nil), nil)
+eq("selection: incomplete", ocr.parseSelection("10,20"), nil)
+eq("selection: non-numeric", ocr.parseSelection("abc"), nil)
+check("timeouts: selection is long enough for dragging", ocr.SELECTION_TIMEOUT_MS >= 30000)
+
 eq(
   "ocr: defaults",
   join(ocr.buildOcrArgs("indra-ocr", "/tmp/shot.png", {})),

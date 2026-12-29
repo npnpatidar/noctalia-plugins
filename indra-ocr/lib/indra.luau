@@ -6,6 +6,7 @@
 local M = {}
 
 M.CAPTURE_TIMEOUT_MS = 15000
+M.SELECTION_TIMEOUT_MS = 60000
 M.DEFAULT_OCR_TIMEOUT_SECONDS = 300
 M.MIN_OCR_TIMEOUT_SECONDS = 5
 M.MAX_OCR_TIMEOUT_SECONDS = 3600
@@ -55,6 +56,15 @@ function M.parseExitCode(raw)
     return nil
   end
   return tonumber(code)
+end
+
+-- slurp prints a grim geometry string such as "120,240 640x480". Keep only a
+-- complete, usable rectangle so malformed or empty selections are rejected
+-- before they reach grim.
+function M.parseSelection(stdout)
+  local text = tostring(stdout or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local geometry = text:match("^(%-?%d+,%-?%d+ %d+x%d+)$")
+  return geometry
 end
 
 function M.buildCaptureArgs(command, mode, outputName, destination, region)

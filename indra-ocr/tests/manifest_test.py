@@ -139,10 +139,27 @@ check(
 deps = set(manifest.get("dependencies", []))
 check("dependencies: indra-ocr", "indra-ocr" in deps, str(sorted(deps)))
 check("dependencies: grim", "grim" in deps, str(sorted(deps)))
+check("dependencies: slurp", "slurp" in deps, str(sorted(deps)))
 check(
     "dependencies: no extra download tools",
-    deps == {"indra-ocr", "grim"},
+    deps == {"indra-ocr", "grim", "slurp"},
     str(sorted(deps)),
+)
+capture_mode_setting = next(
+    (item for item in settings if item.get("key") == "capture_mode"), None
+)
+capture_mode_options = {
+    option.get("value") for option in (capture_mode_setting or {}).get("options", [])
+}
+check(
+    "settings: capture mode supports region selection",
+    "region" in capture_mode_options,
+    str(sorted(capture_mode_options)),
+)
+check(
+    "settings: slurp path declared",
+    "slurp_path" in setting_keys,
+    str(sorted(setting_keys)),
 )
 check(
     "dependencies: no image library needed",
