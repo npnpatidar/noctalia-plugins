@@ -157,8 +157,18 @@ check(
     str(sorted(capture_mode_options)),
 )
 check(
+    "settings: capture mode supports focused window",
+    "window" in capture_mode_options,
+    str(sorted(capture_mode_options)),
+)
+check(
     "settings: slurp path declared",
     "slurp_path" in setting_keys,
+    str(sorted(setting_keys)),
+)
+check(
+    "settings: noctalia path declared",
+    "noctalia_path" in setting_keys,
     str(sorted(setting_keys)),
 )
 check(
@@ -176,7 +186,11 @@ check(
     re.search(r"surya|chandra|llama", json.dumps(translations), re.IGNORECASE) is None,
 )
 
-check("readme: exists", (ROOT / "README.md").is_file())
+readme = ROOT / "README.md"
+check("readme: exists", readme.is_file())
+readme_text = readme.read_text() if readme.is_file() else ""
+for event in ("ocr-screen", "ocr-window", "ocr-region"):
+    check(f"readme: documents {event}", event in readme_text)
 
 if failures:
     print(f"\n{len(failures)} manifest test(s) failed")

@@ -17,11 +17,11 @@ dependencies = ["fd", "fzf", "xdg-open", "nemo", "mktemp", "mv", "head"]
 [[plugin]]
 id           = "naresh/indra-ocr"
 name         = "Indra OCR"
-version      = "1.3.0"
+version      = "1.4.0"
 author       = "naresh"
 license      = "MIT"
 icon         = "text-recognition"
-description  = "Screenshot the screen or a selected region, OCR it with indra-ocr, and copy the text."
+description  = "Screenshot the screen, focused window, or a selected region, OCR it with indra-ocr, and copy the text."
 plugin_api   = 26
 tags         = ["ocr", "screenshot", "clipboard", "utility"]
 dependencies = ["indra-ocr", "grim", "slurp"]

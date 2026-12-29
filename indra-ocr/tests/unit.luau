@@ -139,6 +139,38 @@ eq(
   nil
 )
 
+eq("mode: explicit window wins", ocr.resolveCaptureMode("window", "all"), "window")
+eq("mode: nil uses configured mode", ocr.resolveCaptureMode(nil, "focused"), "focused")
+eq("mode: unknown configured mode falls back to all", ocr.resolveCaptureMode(nil, "bogus"), "all")
+eq("mode: unknown request falls back to configured mode", ocr.resolveCaptureMode("bogus", "region"), "region")
+eq("mode: both invalid fall back to all", ocr.resolveCaptureMode(42, false), "all")
+
+eq(
+  "window pipe: quotes both paths",
+  ocr.buildWindowPipeCommand("/tmp/a b.png", "/tmp/a b.png.tmp"),
+  "umask 077; cat > '/tmp/a b.png.tmp' && mv '/tmp/a b.png.tmp' '/tmp/a b.png'"
+)
+check(
+  "window pipe: escapes single quotes",
+  string.find(
+    ocr.buildWindowPipeCommand("/tmp/o'b.png", "/tmp/o'b.png.tmp"),
+    "'/tmp/o'\\''b.png.tmp'",
+    1,
+    true
+  ) ~= nil
+)
+eq(
+  "window capture: argv overrides output policy and pipes to file",
+  join(ocr.buildWindowCaptureArgs("noctalia", "/tmp/w.png", "/tmp/w.png.tmp")),
+  "noctalia|msg|screenshot-window|--no-save-to-file|--no-copy-to-clipboard|--no-annotate|--pipe-to-command|--pipe-command|umask 077; cat > '/tmp/w.png.tmp' && mv '/tmp/w.png.tmp' '/tmp/w.png'"
+)
+
+check("response: ok is accepted", ocr.isOkResponse("ok\n"))
+check("response: padded ok is accepted", ocr.isOkResponse("  ok  \n"))
+check("response: error is rejected", not ocr.isOkResponse("error: window capture is not available\n"))
+check("response: empty is rejected", not ocr.isOkResponse(""))
+check("response: nil is rejected", not ocr.isOkResponse(nil))
+
 eq("clean: CRLF and trailing whitespace", ocr.cleanText("  hello\r\nworld\n\n"), "hello\nworld")
 eq("clean: keeps internal blank lines", ocr.cleanText("a\n\nb\n"), "a\n\nb")
 eq("clean: empty input", ocr.cleanText(nil), "")

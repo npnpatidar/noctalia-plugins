@@ -11,6 +11,25 @@ M.DEFAULT_OCR_TIMEOUT_SECONDS = 300
 M.MIN_OCR_TIMEOUT_SECONDS = 5
 M.MAX_OCR_TIMEOUT_SECONDS = 3600
 
+local VALID_CAPTURE_MODES = {
+  all = true,
+  focused = true,
+  window = true,
+  region = true,
+}
+
+-- Explicit request wins; otherwise use the configured mode; unknown values fall
+-- back to "all" so an old or hand-edited config can never stall the widget.
+function M.resolveCaptureMode(requested, configured)
+  if type(requested) == "string" and VALID_CAPTURE_MODES[requested] then
+    return requested
+  end
+  if type(configured) == "string" and VALID_CAPTURE_MODES[configured] then
+    return configured
+  end
+  return "all"
+end
+
 -- Noctalia's runAsync callback caps a command at 60 seconds, so OCR runs as a
 -- detached shell command wrapped in `timeout` and the widget polls for its exit
 -- marker. Clamp the user setting to a sane range.
@@ -31,6 +50,35 @@ end
 
 function M.shellQuote(value)
   return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
+end
+
+-- Capture the focused window through Noctalia's own screenshot service so the
+-- plugin does not depend on a compositor-specific command. The PNG arrives on
+-- stdin; write it to a temporary file and move it into place atomically so the
+-- poller never reads a partial image.
+function M.buildWindowPipeCommand(destination, tempPath)
+  return "umask 077; cat > "
+    .. M.shellQuote(tempPath)
+    .. " && mv "
+    .. M.shellQuote(tempPath)
+    .. " "
+    .. M.shellQuote(destination)
+end
+
+function M.buildWindowCaptureArgs(command, destination, tempPath)
+  -- Override the user's screenshot output policy so OCR never saves a file,
+  -- copies the image, or opens the annotation editor.
+  return {
+    command,
+    "msg",
+    "screenshot-window",
+    "--no-save-to-file",
+    "--no-copy-to-clipboard",
+    "--no-annotate",
+    "--pipe-to-command",
+    "--pipe-command",
+    M.buildWindowPipeCommand(destination, tempPath),
+  }
 end
 
 -- Detached OCR command: stdout/stderr go to files, `timeout` enforces the
@@ -194,6 +242,12 @@ function M.firstLine(text)
     line = line:sub(1, 157) .. "..."
   end
   return line
+end
+
+-- The Noctalia CLI prints "ok" on success and "error: ..." (with a non-zero
+-- exit code) on failure.
+function M.isOkResponse(stdout)
+  return M.firstLine(stdout) == "ok"
 end
 
 return M
